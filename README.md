@@ -1,12 +1,16 @@
 # Project Launcher
 
+A small Windows app that downloads and opens my programs from one place.
+
+**[Download for Windows](https://github.com/osmantugraseker35-lab/project-launcher/releases/latest/download/project-launcher.exe)**
+
+English · [Türkçe](#türkçe-atölye)
+
+![Project Launcher](docs/ekran.png)
+
 [![test](https://github.com/osmantugraseker35-lab/project-launcher/actions/workflows/test.yml/badge.svg)](https://github.com/osmantugraseker35-lab/project-launcher/actions/workflows/test.yml)
 
-A small Windows app that downloads and opens my programs from one place. Pick one in the list and press Download. What you have downloaded also opens without internet.
-
-![Project Launcher window](docs/ekran.png)
-
-*[Türkçe aşağıda.](#türkçe)*
+Pick a program in the list and press Download. What you have downloaded also opens without internet. In Turkish the app is called Atölye.
 
 ## Install
 
@@ -41,16 +45,57 @@ cargo build --release
 
 Pushing a `v*` tag publishes `project-launcher.exe` and `surum.json`.
 
-## Türkçe
+## License
 
-Programlarımı tek yerden indirip açan küçük Windows uygulaması. Listeden seçip İndir'e basmak yeter; inenler internet yokken de açılır.
+[MIT](LICENSE)
 
-[project-launcher.exe](https://github.com/osmantugraseker35-lab/project-launcher/releases/latest/download/project-launcher.exe) dosyasını indirip çift tıklayın, kurulum yoktur. Dosya imzasız olduğu için Windows ilk açılışta uyarır: **Ek bilgi**, sonra **Yine de çalıştır**. Microsoft Edge WebView2 gerekir, Windows 11'de hazır gelir. Her açılışta GitHub'a bir kez bağlanır.
+---
 
-Pencere İngilizce açılır. Sağ üstteki **Türkçe** düğmesiyle dil, yanındaki düğmeyle tema değişir; ikisi de hatırlanır.
+# Türkçe: Atölye
 
-![Atölye penceresi](docs/ekran-tr.png)
+Programlarımı tek yerden indirip açan küçük Windows uygulaması.
 
-İndirilen her dosyanın boyutu ve SHA-256 özeti denetlenir, tutmazsa kullanılmaz. Dosyalar yalnızca bu hesabın GitHub sürümlerinden iner. **Kaldır** programların kayıtlarını, siz ayrıca istemedikçe silmez.
+**[Windows için indir](https://github.com/osmantugraseker35-lab/project-launcher/releases/latest/download/project-launcher.exe)**
 
-MIT
+[English](#project-launcher) · Türkçe
+
+![Project Launcher, Türkçe arayüz](docs/ekran-tr.png)
+
+Listeden bir program seçip İndir'e basmak yeter; inenler internet yokken de açılır.
+
+## Kurulum
+
+[project-launcher.exe](https://github.com/osmantugraseker35-lab/project-launcher/releases/latest/download/project-launcher.exe) dosyasını indirip çift tıkla, kurulum yoktur.
+
+- Dosya imzasız olduğu için Windows ilk açılışta uyarır: **Ek bilgi**, sonra **Yine de çalıştır**.
+- Microsoft Edge WebView2 gerekir, Windows 11'de hazır gelir.
+- Her açılışta program listesi, yeni sürümler ve kendi güncellemesi için GitHub'a bir kez bağlanır.
+
+## Nasıl çalışır
+
+Pencere İngilizce açılır. Sağ üstteki düğmelerle dil ve tema değişir, ikisi de hatırlanır.
+
+İndirilen her dosyanın boyutu ve SHA-256 özeti denetlenir, tutmazsa kullanılmaz. Dosyalar yalnızca bu hesabın GitHub sürümlerinden iner. Programlar `%LOCALAPPDATA%\osmantugraseker35-lab\atolye` altında durur. **Kaldır**, siz ayrıca istemedikçe kayıtlarınızı silmez.
+
+Eski adlarıyla kurulan programlar yine tanınır, **Güncelle** onları yeni dosyaya taşır. Webhook Delivery'nin 0.4'ten önceki sürümleri yalnızca sunucudur, bu yüzden deneme kipinde (`kanca --dene`) açılır.
+
+## Proje ekleme
+
+`projeler.json` dosyasına bir satır ekleyip gönder. `katalog` iş akışı listeyi yayımlar, uygulamayı yeniden derlemek gerekmez. Sürümü olmayan proje görünmez.
+
+`surum.json` içinde adı geçen dosya `<depo>.exe` ya da `<repo>.exe` olmalı. Sürümde `surum.json` yoksa indirilecek dosyayı `dosya` alanına yaz; özeti GitHub'dan alınır. Liste saatte bir yenilenir, elle `gh workflow run katalog` ile de yenilenir.
+
+`depo` bir programın kalıcı kimliğidir (kurulum klasörü, exe adı). Depo adı değişirse yalnızca `repo` değişir.
+
+## Derleme
+
+```sh
+cargo test
+cargo build --release
+```
+
+`v*` etiketi gönderince `project-launcher.exe` ve `surum.json` yayımlanır.
+
+## Lisans
+
+[MIT](LICENSE)
