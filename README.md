@@ -18,9 +18,11 @@ Programlarımı tek yerden indirip açan küçük Windows uygulaması. Listeden 
 
 ## Nasıl çalışır
 
+Sağ üstteki düğme açık ve koyu tema arasında geçer; seçmezseniz Windows ayarına uyulur.
+
 İndirilen her dosyanın boyutu ve SHA-256 özeti denetlenir, tutmazsa kullanılmaz. Dosyalar yalnızca bu hesabın GitHub sürümlerinden iner. Programlar `%LOCALAPPDATA%\osmantugraseker35-lab\atolye` altında durur. **Kaldır** programların kayıtlarını, siz ayrıca istemedikçe silmez.
 
-Kanca bir sunucu olduğu için başlatıcıdan deneme kipinde (`kanca --dene`) açılır.
+Kanca'nın 0.4'ten önceki sürümleri yalnızca sunucu olduğu için deneme kipinde (`kanca --dene`) açılır.
 
 ## Listeye proje eklemek
 

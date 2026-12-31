@@ -18,7 +18,7 @@ use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
 use tao::platform::windows::IconExtWindows;
-use tao::window::{Icon, WindowBuilder};
+use tao::window::{Icon, Theme, WindowBuilder};
 use wry::http::Request;
 use wry::{NewWindowResponse, WebContext, WebViewBuilder};
 
@@ -27,6 +27,7 @@ use net::wide;
 use store::Store;
 
 const NAME: &str = "atolye";
+const THEME: &str = "theme:";
 const UI: &str = include_str!("ui.html");
 
 #[derive(Default)]
@@ -253,8 +254,9 @@ impl App {
     fn open(&self, repo: &str) -> Result<(), String> {
         let installed = self.store.installed(repo).ok_or("Program kurulu değil.")?;
         let dir = self.store.dir(repo);
-        // kanca bir sunucu; ayarsız açılabildiği tek kip deneme kipi.
-        let args = if repo == "kanca" { "--dene" } else { "" };
+        // 0.4'ten önceki kanca penceresiz bir sunucu; ayarsız açılabildiği tek kip deneme kipi.
+        let old_kanca = repo == "kanca" && catalog::newer("0.4.0", &installed.surum);
+        let args = if old_kanca { "--dene" } else { "" };
         // Çift tıklamayla aynı: konsol programı kendi penceresini ve çıktısını alır.
         let code = unsafe {
             windows_sys::Win32::UI::Shell::ShellExecuteW(
@@ -290,6 +292,14 @@ impl App {
         let cmd = message["cmd"].as_str().unwrap_or("");
         if cmd == "ready" {
             return self.start_check();
+        }
+        if cmd == "theme" {
+            let dark = message["value"] == "dark";
+            let name = if dark { "dark" } else { "light" };
+            let _ = fs::write(self.store.root.join("tema"), name);
+            // Başlık çubuğu pencerenin iş parçacığında değişir.
+            let _ = self.proxy.send_event(format!("{THEME}{name}"));
+            return;
         }
         let repo = message["id"].as_str().unwrap_or("").to_string();
         if !catalog::safe_name(&repo) || repo == NAME {
@@ -372,6 +382,15 @@ fn main() {
     }
 }
 
+/// Seçim yapılmadıysa Windows'un ayarı geçerlidir.
+fn dark_theme(saved: Option<&str>, system: Theme) -> bool {
+    match saved {
+        Some("dark") => true,
+        Some("light") => false,
+        _ => system == Theme::Dark,
+    }
+}
+
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let records = home();
     let root = records.join(NAME);
@@ -386,11 +405,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_min_inner_size(LogicalSize::new(360.0, 420.0))
         .build(&event_loop)?;
 
+    let saved = fs::read_to_string(root.join("tema")).ok();
+    let dark = dark_theme(saved.as_deref(), window.theme());
+    window.set_theme(Some(if dark { Theme::Dark } else { Theme::Light }));
+    // Tema sayfa yüklenmeden yazılır, açılışta renk değişmez.
+    let (name, background) = if dark { ("dark", (23, 27, 25, 255)) } else { ("light", (251, 250, 246, 255)) };
+    let page = UI.replacen("<html lang=\"tr\">", &format!("<html lang=\"tr\" data-theme=\"{name}\">"), 1);
+
     let app = Arc::new(App { state: Mutex::default(), store: Store { root: root.clone() }, records, proxy: event_loop.create_proxy() });
     let mut context = WebContext::new(Some(root.join("webview")));
     let handler = app.clone();
     let webview = WebViewBuilder::new_with_web_context(&mut context)
-        .with_html(UI)
+        .with_html(page)
+        .with_background_color(background)
         .with_ipc_handler(move |request: Request<String>| handler.command(request.body()))
         .with_navigation_handler(|url| url.starts_with("data:") || url.starts_with("about:"))
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
@@ -401,11 +428,28 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     event_loop.run(move |event, _, control| {
         *control = ControlFlow::Wait;
         match event {
-            Event::UserEvent(script) => {
-                let _ = webview.evaluate_script(&script);
-            }
+            Event::UserEvent(script) => match script.strip_prefix(THEME) {
+                Some(name) => window.set_theme(Some(if name == "dark" { Theme::Dark } else { Theme::Light })),
+                None => {
+                    let _ = webview.evaluate_script(&script);
+                }
+            },
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => *control = ControlFlow::Exit,
             _ => {}
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_theme_wins_over_system() {
+        assert!(dark_theme(None, Theme::Dark));
+        assert!(!dark_theme(None, Theme::Light));
+        assert!(dark_theme(Some("dark"), Theme::Light));
+        assert!(!dark_theme(Some("light"), Theme::Dark));
+        assert!(UI.contains("<html lang=\"tr\">"));
+    }
 }
