@@ -1,0 +1,18 @@
+[
+  {"depo": "cizelge", "ad": "Çizelge", "aciklama": "Okulun haftalık ders programını hazırlar."},
+  {"depo": "suret", "ad": "Suret", "aciklama": "e-Fatura ve e-Arşiv dosyasını açar, hesabını denetler, Excel'e aktarır."},
+  {"depo": "flowchartmaker", "ad": "Akış Şeması", "aciklama": "Akış şeması çizdirir ve adım adım çalıştırır.", "dosya": "flowchartmakerots.exe"},
+  {"depo": "beraber", "ad": "Beraber", "aciklama": "Bağlantı kopsa da çalışan ortak metin düzenleyici."},
+  {"depo": "hece", "ad": "Hece", "aciklama": "Komutları Türkçe olan programlama dili."},
+  {"depo": "kirmik", "ad": "Kırmık", "aciklama": "Sıfırdan yazılmış bir bilgisayarda Linux açar."},
+  {"depo": "defter", "ad": "Defter", "aciklama": "Küçük bir SQL veritabanı."},
+  {"depo": "arabul", "ad": "Arabul", "aciklama": "Türkçe ekleri bilen arama."},
+  {"depo": "baski-kontrol", "ad": "Baskı Kontrol", "aciklama": "3D baskıdan önce model dosyasını denetler."},
+  {"depo": "sapma", "ad": "Sapma", "aciklama": "İki JSON cevabı arasındaki alan ve tür farklarını bulur."},
+  {"depo": "kilit", "ad": "Kilit", "aciklama": "Veritabanı taşımasının hangi tabloyu ne kadar kilitlediğini gösterir."},
+  {"depo": "gerisar", "ad": "GeriSar", "aciklama": "Python programının çalışmasını kaydedip ileri geri izletir."},
+  {"depo": "kordugum", "ad": "Kördüğüm", "aciklama": "Programı kilitleyen düzenli ifadeleri bulur ve düzeltir."},
+  {"depo": "kaynak", "ad": "Kaynak", "aciklama": "Git çakışmalarını kodun yapısına bakarak çözer."},
+  {"depo": "cogunluk", "ad": "Çoğunluk", "aciklama": "Sunucu kümesini bozup geri sararak izleten deney alanı."},
+  {"depo": "kanca", "ad": "Kanca", "aciklama": "Webhook teslim sunucusu, örnek verilerle deneme olarak açılır.", "dosya": "kanca-windows-x64.zip"}
+]

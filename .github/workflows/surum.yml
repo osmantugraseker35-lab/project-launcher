@@ -1,0 +1,28 @@
+name: sürüm
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  yayin:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: cargo build --release --locked
+      - run: |
+          cp target/release/atolye.exe .
+          printf '{"surum":"%s","dosya":"atolye.exe","boyut":%s,"sha256":"%s"}\n' \
+            "${GITHUB_REF_NAME#v}" "$(stat -c %s atolye.exe)" "$(sha256sum atolye.exe | cut -d' ' -f1)" > surum.json
+          gh release create "$GITHUB_REF_NAME" atolye.exe surum.json --latest --title "$GITHUB_REF_NAME" \
+            --notes "atolye.exe dosyasını indirip çift tıklayın. İmzasız olduğu için Windows ilk açılışta uyarır: Ek bilgi, sonra Yine de çalıştır."
+        env:
+          GH_TOKEN: ${{ github.token }}

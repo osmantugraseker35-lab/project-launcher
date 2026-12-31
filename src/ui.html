@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Atölye</title>
+<style>
+:root { color-scheme: light dark; --bg:#fbfaf6; --ink:#1f2421; --soft:#575f59; --line:#d9d5c8; --main:#24544a; --on-main:#fff; --warn:#9a2a17; --note:#f3e6bd; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#171b19; --ink:#e9e7df; --soft:#a9b0a9; --line:#343b37; --main:#8fcbb8; --on-main:#10201b; --warn:#ffab97; --note:#3b3420; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.45 "Segoe UI", system-ui, sans-serif; overflow-wrap:anywhere; }
+main { max-width:760px; margin:0 auto; padding:24px 24px 40px; }
+h1 { margin:0; font:600 34px/1.2 Cambria, Georgia, serif; }
+#status { margin:2px 0 0; color:var(--soft); min-height:1.45em; }
+#note { margin:14px 0 0; padding:10px 14px; background:var(--note); }
+ul { list-style:none; margin:20px 0 0; padding:0; border-top:2px solid var(--ink); }
+li { display:flex; flex-wrap:wrap; gap:10px 24px; align-items:center; padding:18px 0; border-bottom:1px solid var(--line); }
+.text { flex:1 1 300px; min-width:0; }
+h2 { margin:0; font-size:21px; font-weight:600; }
+.text p { margin:2px 0 0; }
+.meta { color:var(--soft); font-size:15px; }
+.error { color:var(--warn); font-weight:600; }
+.actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+button { font:600 17px "Segoe UI", system-ui, sans-serif; min-height:46px; min-width:104px; padding:8px 18px; border-radius:6px; border:2px solid var(--main); background:transparent; color:var(--main); cursor:pointer; }
+button.main { background:var(--main); color:var(--on-main); }
+button.plain { border-color:var(--line); color:var(--ink); }
+button:focus-visible, input:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+progress { width:200px; height:14px; accent-color:var(--main); }
+dialog { max-width:min(440px, calc(100vw - 32px)); padding:22px; background:var(--bg); color:var(--ink); border:2px solid var(--ink); border-radius:8px; }
+dialog::backdrop { background:rgb(0 0 0 / .5); }
+dialog h2 { margin-bottom:8px; }
+dialog label { display:flex; gap:10px; align-items:center; margin:14px 0; }
+dialog input { width:22px; height:22px; flex:none; }
+dialog .actions { justify-content:flex-end; margin-top:18px; }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Atölye</h1>
+  <p id="status" role="status"></p>
+  <p id="note" role="alert" hidden></p>
+  <ul id="list"></ul>
+</main>
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title"></h2>
+  <p id="ask-text"></p>
+  <label id="ask-records"><input type="checkbox"> Bu programda yaptığım kayıtları da sil</label>
+  <div class="actions">
+    <button class="plain" value="no" autofocus>Vazgeç</button>
+    <button class="main" value="yes">Kaldır</button>
+  </div>
+</dialog>
+<script>
+const $ = s => document.querySelector(s);
+const list = $('#list'), dialog = $('#ask'), box = dialog.querySelector('input');
+const send = (cmd, extra) => window.ipc.postMessage(JSON.stringify({ cmd, ...extra }));
+const items = new Map();
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text) n.textContent = text;
+  return n;
+}
+
+const size = n => n >= 1048576
+  ? (n / 1048576).toLocaleString('tr', { maximumFractionDigits: n < 10485760 ? 1 : 0 }) + ' MB'
+  : Math.max(1, Math.round(n / 1024)) + ' KB';
+
+function button(label, cls, row, action) {
+  const b = el('button', cls, label);
+  b.setAttribute('aria-label', row.name + ': ' + label);
+  b.dataset.action = label;
+  b.onclick = action;
+  return b;
+}
+
+function fill(li, row) {
+  const text = el('div', 'text');
+  text.append(el('h2', '', row.name), el('p', '', row.about));
+  const state = !row.installed ? 'İndirilmedi' : row.next ? 'Yeni sürümü çıktı' : 'Bilgisayarınızda';
+  text.append(el('p', 'meta', [state, row.size ? size(row.size) : ''].filter(Boolean).join(', ')));
+  if (row.error) {
+    const e = el('p', 'error', row.error);
+    e.setAttribute('role', 'alert');
+    text.append(e);
+  }
+  const actions = el('div', 'actions');
+  if (row.progress != null) {
+    const bar = el('progress');
+    bar.max = 100;
+    bar.value = row.progress;
+    bar.setAttribute('aria-label', row.name + ' indiriliyor');
+    actions.append(bar, el('span', '', 'İniyor %' + row.progress));
+  } else if (row.installed) {
+    actions.append(button('Aç', 'main', row, () => send('open', { id: row.id })));
+    if (row.next) actions.append(button('Güncelle', '', row, () => send('get', { id: row.id })));
+    actions.append(button('Kaldır', 'plain', row, () => confirmRemove(row)));
+  } else {
+    actions.append(button(row.error ? 'Yeniden dene' : 'İndir', '', row, () => send('get', { id: row.id })));
+  }
+  li.replaceChildren(text, actions);
+}
+
+window.render = view => {
+  const seen = new Set();
+  let previous = null;
+  for (const row of view.rows) {
+    seen.add(row.id);
+    let item = items.get(row.id);
+    if (!item) items.set(row.id, item = { li: el('li'), key: '' });
+    const key = JSON.stringify(row);
+    if (item.key !== key) {
+      // Klavyeyle kullanan yerini kaybetmesin.
+      const had = item.li.contains(document.activeElement)
+        ? document.activeElement.dataset.action || '' : null;
+      fill(item.li, row);
+      item.key = key;
+      if (had !== null) {
+        item.li.tabIndex = -1;
+        (item.li.querySelector(`[data-action="${had}"]`) || item.li.querySelector('button') || item.li).focus();
+      }
+    }
+    const next = previous ? previous.nextSibling : list.firstChild;
+    if (item.li !== next) list.insertBefore(item.li, next);
+    previous = item.li;
+  }
+  for (const [id, item] of items) {
+    if (!seen.has(id)) { item.li.remove(); items.delete(id); }
+  }
+  $('#status').textContent = view.checking ? 'Yeni sürümlere bakılıyor…'
+    : view.rows.length ? '' : 'Henüz gösterilecek program yok.';
+  $('#note').textContent = view.note;
+  $('#note').hidden = !view.note;
+};
+
+let target = null;
+function confirmRemove(row) {
+  target = { row, step: 1 };
+  box.checked = false;
+  $('#ask-title').textContent = row.name + ' kaldırılsın mı?';
+  $('#ask-text').textContent = 'Program bilgisayardan silinir. İstediğiniz zaman yeniden indirebilirsiniz.';
+  $('#ask-records').hidden = !row.records;
+  dialog.querySelector('[value=yes]').textContent = 'Kaldır';
+  dialog.showModal();
+}
+
+dialog.querySelector('[value=no]').onclick = () => dialog.close();
+dialog.querySelector('[value=yes]').onclick = () => {
+  if (target.step === 1 && box.checked) {
+    target.step = 2;
+    $('#ask-title').textContent = 'Kayıtlarınız da silinsin mi?';
+    $('#ask-text').textContent = 'Silinen kayıtlar geri getirilemez.';
+    $('#ask-records').hidden = true;
+    dialog.querySelector('[value=yes]').textContent = 'Kayıtları da sil';
+    dialog.querySelector('[value=no]').focus();
+    return;
+  }
+  send('remove', { id: target.row.id, records: box.checked });
+  dialog.close();
+};
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+send('ready');
+</script>
+</body>
+</html>
