@@ -16,8 +16,9 @@ pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(Some(0)).collect()
 }
 
-const OFFLINE: &str = "GitHub'a ulaşılamadı. İnternet bağlantısını denetleyip yeniden deneyin.";
-const CUT: &str = "İndirme yarıda kaldı. Yeniden deneyin.";
+// Hata metinleri text.json anahtarlarıdır.
+const OFFLINE: &str = "offline";
+const CUT: &str = "cut";
 
 /// Yalnızca HTTPS üzerinden hesabın sürümleri ve GitHub'ın dosya sunucuları.
 pub fn allowed(url: &str) -> bool {
@@ -49,14 +50,14 @@ pub fn get(url: &str, sink: &mut dyn Write) -> io::Result<()> {
     let mut url = url.to_owned();
     for _ in 0..5 {
         if !allowed(&url) {
-            return Err(error("İndirme beklenmeyen bir adrese yönlendirildi, durduruldu."));
+            return Err(error("redirect"));
         }
         match request(&url, sink)? {
             Some(next) => url = next,
             None => return Ok(()),
         }
     }
-    Err(error("Sunucu hata verdi. Biraz sonra yeniden deneyin."))
+    Err(error("server"))
 }
 
 fn request(url: &str, sink: &mut dyn Write) -> io::Result<Option<String>> {
@@ -96,8 +97,8 @@ fn request(url: &str, sink: &mut dyn Write) -> io::Result<Option<String>> {
                 let to = String::from_utf16_lossy(&to[..(bytes as usize / 2).min(to.len())]);
                 return Ok(Some(to.trim_end_matches('\0').to_owned()));
             }
-            404 => return Err(error("Dosya sunucuda bulunamadı. Daha sonra yeniden deneyin.")),
-            _ => return Err(error("Sunucu hata verdi. Biraz sonra yeniden deneyin.")),
+            404 => return Err(error("missing")),
+            _ => return Err(error("server")),
         }
 
         let mut buffer = [0u8; 65536];

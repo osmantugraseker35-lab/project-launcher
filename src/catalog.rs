@@ -17,9 +17,17 @@ pub struct Release {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Project {
+    /// Sabit kimlik: kurulum klasörü, exe ve mutex adı. Depo adı değişse de aynı kalır.
     pub depo: String,
+    /// Deponun şimdiki adı, kimlikten farklıysa.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adres: Option<String>,
     pub ad: String,
     pub aciklama: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub about: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yayin: Option<Release>,
 }
@@ -27,6 +35,17 @@ pub struct Project {
 #[derive(Deserialize)]
 struct Catalog {
     projeler: Vec<serde_json::Value>,
+}
+
+impl Project {
+    pub fn repo(&self) -> &str {
+        self.adres.as_deref().unwrap_or(&self.depo)
+    }
+
+    /// surum.json'daki exe ya eski kimliği ya da deponun yeni adını taşır.
+    pub fn owns(&self, file: &str) -> bool {
+        file.strip_suffix(".exe").is_some_and(|stem| stem == self.depo || stem == self.repo())
+    }
 }
 
 /// Depo, dosya ve etiket adları: tek parça, ayraçsız.
@@ -67,9 +86,12 @@ pub fn parse_catalog(data: &[u8]) -> Option<Vec<Project>> {
         if !safe_name(&p.depo) || p.depo == "atolye" || p.ad.trim().is_empty() || out.iter().any(|q| q.depo == p.depo) {
             continue;
         }
-        p.ad = p.ad.chars().take(60).collect();
-        p.aciklama = p.aciklama.chars().take(240).collect();
-        p.yayin = p.yayin.filter(valid_release);
+        p.adres = p.adres.filter(|a| safe_name(a));
+        for (text, limit) in [(&mut p.ad, 60), (&mut p.name, 60), (&mut p.aciklama, 240), (&mut p.about, 240)] {
+            *text = text.chars().take(limit).collect();
+        }
+        // Etiketli kayıtların dosya adı projeler.json'da elle yazılır.
+        p.yayin = p.yayin.take().filter(|r| valid_release(r) && (r.etiket.is_some() || p.owns(&r.dosya)));
         out.push(p);
     }
     Some(out)
@@ -114,6 +136,30 @@ mod tests {
         }
         assert!(!valid_release(&Release { sha256: "ab".into(), ..good.clone() }));
         assert!(!valid_release(&Release { etiket: Some("..".into()), ..good }));
+    }
+
+    #[test]
+    fn renamed_repo_keeps_identity() {
+        let json = r#"{"projeler":[
+            {"depo":"cizelge","adres":"school-timetable","ad":"Çizelge","aciklama":""},
+            {"depo":"suret","adres":"../baskasi","ad":"Suret","aciklama":""}
+        ]}"#;
+        let list = parse_catalog(json.as_bytes()).unwrap();
+        assert_eq!((list[0].depo.as_str(), list[0].repo()), ("cizelge", "school-timetable"));
+        assert_eq!(list[1].repo(), "suret");
+    }
+
+    #[test]
+    fn catalog_rejects_a_foreign_exe_name() {
+        let sha = "a".repeat(64);
+        let row = |file: &str| {
+            format!(
+                r#"{{"projeler":[{{"depo":"cizelge","adres":"school-timetable","ad":"Ç","aciklama":"","yayin":{{"surum":"1","dosya":"{file}","boyut":1,"sha256":"{sha}"}}}}]}}"#
+            )
+        };
+        let kept = |file: &str| parse_catalog(row(file).as_bytes()).unwrap()[0].yayin.is_some();
+        assert!(kept("cizelge.exe") && kept("school-timetable.exe"));
+        assert!(!kept("other.exe"));
     }
 
     #[test]

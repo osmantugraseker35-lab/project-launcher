@@ -21,5 +21,5 @@ jobs:
       - run: python3 scripts/katalog.py
       - run: |
           gh release view katalog >/dev/null 2>&1 ||
-            gh release create katalog --prerelease --latest=false --title katalog --notes "Başlatıcının okuduğu proje listesi."
+            gh release create katalog --prerelease --latest=false --title katalog --notes "Program list read by the launcher."
           gh release upload katalog katalog.json --clobber

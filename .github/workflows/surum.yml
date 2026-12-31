@@ -23,6 +23,6 @@ jobs:
           printf '{"surum":"%s","dosya":"project-launcher.exe","boyut":%s,"sha256":"%s"}\n' \
             "${GITHUB_REF_NAME#v}" "$(stat -c %s project-launcher.exe)" "$(sha256sum project-launcher.exe | cut -d' ' -f1)" > surum.json
           gh release create "$GITHUB_REF_NAME" project-launcher.exe surum.json --latest --title "$GITHUB_REF_NAME" \
-            --notes "Download project-launcher.exe and double-click to run."
+            --notes "Download project-launcher.exe and double-click it. It is unsigned, so Windows warns on first run: More info, then Run anyway. / project-launcher.exe dosyasını indirip çift tıklayın. İmzasız olduğu için Windows ilk açılışta uyarır: Ek bilgi, sonra Yine de çalıştır."
         env:
           GH_TOKEN: ${{ github.token }}

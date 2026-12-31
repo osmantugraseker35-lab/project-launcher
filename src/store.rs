@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{self, MAX_SIZE, Release};
+use crate::catalog::{self, MAX_SIZE, Project, Release};
 use crate::net;
 use crate::update;
 
@@ -20,6 +20,10 @@ pub struct Installed {
     pub boyut: u64,
     pub ad: String,
     pub aciklama: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub about: String,
 }
 
 pub struct Store {
@@ -64,7 +68,8 @@ impl Store {
         })
     }
 
-    pub fn install(&self, repo: &str, release: &Release, name: &str, about: &str, progress: &mut dyn FnMut(u64)) -> Result<(), String> {
+    pub fn install(&self, project: &Project, release: &Release, progress: &mut dyn FnMut(u64)) -> Result<(), String> {
+        let repo = project.depo.as_str();
         let _lock = update::Lock::take(repo).ok_or(UPDATING)?;
         if self.running(repo) {
             return Err(OPEN.into());
@@ -73,7 +78,7 @@ impl Store {
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).map_err(disk)?;
         let tag = release.etiket.clone().unwrap_or_else(|| format!("v{}", release.surum));
-        let url = format!("{}/{repo}/releases/download/{tag}/{}", update::base(), release.dosya);
+        let url = format!("{}/{}/releases/download/{tag}/{}", update::base(), project.repo(), release.dosya);
         let file = tmp.join(&release.dosya);
         let shared = update::Release {
             version: release.surum.clone(),
@@ -82,15 +87,15 @@ impl Store {
             sha256: release.sha256.clone(),
         };
         let mut fetch = |url: &str, sink: &mut dyn Write| net::get(url, sink);
-        let result = update::download(&url, &file, &shared, &mut fetch, progress)
-            .map_err(disk)
-            .and_then(|()| self.place(repo, release, name, about, &tmp));
+        let result =
+            update::download(&url, &file, &shared, &mut fetch, progress).map_err(disk).and_then(|()| self.place(project, release, &tmp));
         let _ = fs::remove_dir_all(&tmp);
         result
     }
 
     /// Doğrulanmış dosyayı hazırlayıp eski kurulumun yerine taşır.
-    fn place(&self, repo: &str, release: &Release, name: &str, about: &str, tmp: &Path) -> Result<(), String> {
+    fn place(&self, project: &Project, release: &Release, tmp: &Path) -> Result<(), String> {
+        let repo = project.depo.as_str();
         let ready = tmp.join("hazir");
         fs::create_dir(&ready).map_err(disk)?;
         let file = tmp.join(&release.dosya);
@@ -110,8 +115,10 @@ impl Store {
             calistir: run,
             sha256: release.sha256.clone(),
             boyut: release.boyut,
-            ad: name.to_string(),
-            aciklama: about.to_string(),
+            ad: project.ad.clone(),
+            aciklama: project.aciklama.clone(),
+            name: project.name.clone(),
+            about: project.about.clone(),
         };
         write_record(&ready, &record).map_err(disk)?;
 
@@ -158,24 +165,22 @@ impl Store {
     }
 }
 
-const BROKEN: &str = "İnen dosya bozuk çıktı, kullanılmadı. Yeniden deneyin.";
-const OPEN: &str = "Program açık. Kapatıp yeniden deneyin.";
-const UPDATING: &str = "Program şu anda kendini güncelliyor. Biraz sonra yeniden deneyin.";
+// Hatalar text.json anahtarı olarak döner.
+const BROKEN: &str = "broken";
+const OPEN: &str = "running";
+const UPDATING: &str = "updating";
 
-fn disk(e: io::Error) -> String {
-    if e.kind() == io::ErrorKind::Other {
-        // Ortak güncelleyicinin iletileri küçük harfle başlar.
-        let text = e.to_string();
-        let mut rest = text.chars();
-        match rest.next() {
-            Some(first) if first.is_lowercase() => {
-                let first = first.to_uppercase();
-                format!("{first}{}. Yeniden deneyin.", rest.as_str())
-            }
-            _ => text,
-        }
-    } else {
-        format!("Dosya yazılamadı. Boş yer olduğundan emin olun. ({e})")
+/// "Other" hatalar ya net.rs'in anahtarıdır ya da ortak güncelleyicinin bozuk dosya iletisi.
+pub fn disk(e: io::Error) -> String {
+    if e.kind() != io::ErrorKind::Other {
+        return match e.raw_os_error() {
+            Some(code) => format!("disk:{code}"),
+            None => "disk".into(),
+        };
+    }
+    match e.to_string().as_str() {
+        key @ ("offline" | "cut" | "redirect" | "missing" | "server") => key.into(),
+        _ => BROKEN.into(),
     }
 }
 
