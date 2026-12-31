@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Atölye</title>
+<title>Project Launcher</title>
 <style>
 :root { color-scheme: light; --bg:#fbfaf6; --ink:#1f2421; --soft:#575f59; --line:#d9d5c8; --main:#24544a; --on-main:#fff; --warn:#9a2a17; --note:#f3e6bd; }
 :root[data-theme="dark"] { color-scheme: dark; --bg:#171b19; --ink:#e9e7df; --soft:#a9b0a9; --line:#343b37; --main:#8fcbb8; --on-main:#10201b; --warn:#ffab97; --note:#3b3420; }
@@ -54,6 +54,54 @@ dialog .actions { justify-content:flex-end; margin-top:18px; }
   </div>
 </dialog>
 <script>
+(() => {
+    const key = 'project-launcher:language';
+    const url = new URL(location.href);
+    const requested = url.searchParams.get('lang');
+    let saved;
+    try { saved = localStorage.getItem(key); } catch {}
+    const lang = (requested === 'en' || requested === 'tr' ? requested : saved) === 'tr' ? 'tr' : 'en';
+    document.documentElement.lang = lang;
+    const labels = {
+  "Atölye": "Project Launcher",
+  "Bu programda yaptığım kayıtları da sil": "Also delete my saved data for this app",
+  "Vazgeç": "Cancel",
+  "Kaldır": "Uninstall",
+  "Koyu tema": "Dark theme",
+  "Açık tema": "Light theme"
+};
+    if (lang === 'en') {
+      const translate = value => {
+        const text = value.trim();
+        return Object.hasOwn(labels, text) ? value.replace(text, () => labels[text]) : value;
+      };
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.parentElement.closest('script,style,pre,code,textarea,[contenteditable]')) node.data = translate(node.data);
+      }
+      for (const attr of ['aria-label','title','placeholder','data-koyu','data-acik']) {
+        for (const el of document.querySelectorAll('[' + attr + ']')) el.setAttribute(attr, translate(el.getAttribute(attr)));
+      }
+    }
+    const theme = document.querySelector('#tema, button.tema, #theme');
+    if (!theme) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = theme.classList.contains('plain') ? 'plain' : 'language-switch';
+    button.textContent = lang === 'en' ? 'Türkçe' : 'English';
+    button.lang = lang === 'en' ? 'tr' : 'en';
+    button.onclick = () => {
+      const next = button.lang;
+      try { localStorage.setItem(key, next); } catch {}
+      const current = new URL(location.href);
+      current.searchParams.set('lang', next);
+      location.assign(current.href);
+    };
+    theme.before(button);
+  })();
+</script>
+<script>
 const $ = s => document.querySelector(s);
 const list = $('#list'), dialog = $('#ask'), box = dialog.querySelector('input');
 const send = (cmd, extra) => window.ipc.postMessage(JSON.stringify({ cmd, ...extra }));
@@ -81,7 +129,7 @@ function button(label, cls, row, action) {
 function fill(li, row) {
   const text = el('div', 'text');
   text.append(el('h2', '', row.name), el('p', '', row.about));
-  const state = !row.installed ? 'İndirilmedi' : row.next ? 'Yeni sürümü çıktı' : 'Bilgisayarınızda';
+  const state = !row.installed ? (document.documentElement.lang === "en" ? "Not downloaded" : 'İndirilmedi') : row.next ? (document.documentElement.lang === "en" ? "Update available" : 'Yeni sürümü çıktı') : (document.documentElement.lang === "en" ? "Installed" : 'Bilgisayarınızda');
   text.append(el('p', 'meta', [state, row.size ? size(row.size) : ''].filter(Boolean).join(', ')));
   if (row.error) {
     const e = el('p', 'error', row.error);
@@ -94,13 +142,13 @@ function fill(li, row) {
     bar.max = 100;
     bar.value = row.progress;
     bar.setAttribute('aria-label', row.name + ' indiriliyor');
-    actions.append(bar, el('span', '', 'İniyor %' + row.progress));
+    actions.append(bar, el('span', '', (document.documentElement.lang === "en" ? "Downloading %" : 'İniyor %') + row.progress));
   } else if (row.installed) {
-    actions.append(button('Aç', 'main', row, () => send('open', { id: row.id })));
-    if (row.next) actions.append(button('Güncelle', '', row, () => send('get', { id: row.id })));
-    actions.append(button('Kaldır', 'plain', row, () => confirmRemove(row)));
+    actions.append(button((document.documentElement.lang === "en" ? "Open" : 'Aç'), 'main', row, () => send('open', { id: row.id })));
+    if (row.next) actions.append(button((document.documentElement.lang === "en" ? "Update" : 'Güncelle'), '', row, () => send('get', { id: row.id })));
+    actions.append(button((document.documentElement.lang === "en" ? "Uninstall" : 'Kaldır'), 'plain', row, () => confirmRemove(row)));
   } else {
-    actions.append(button(row.error ? 'Yeniden dene' : 'İndir', '', row, () => send('get', { id: row.id })));
+    actions.append(button(row.error ? (document.documentElement.lang === "en" ? "Retry" : 'Yeniden dene') : (document.documentElement.lang === "en" ? "Download" : 'İndir'), '', row, () => send('get', { id: row.id })));
   }
   li.replaceChildren(text, actions);
 }
@@ -131,8 +179,8 @@ window.render = view => {
   for (const [id, item] of items) {
     if (!seen.has(id)) { item.li.remove(); items.delete(id); }
   }
-  $('#status').textContent = view.checking ? 'Yeni sürümlere bakılıyor…'
-    : view.rows.length ? '' : 'Henüz gösterilecek program yok.';
+  $('#status').textContent = view.checking ? (document.documentElement.lang === "en" ? "Checking for updates…" : 'Yeni sürümlere bakılıyor…')
+    : view.rows.length ? '' : (document.documentElement.lang === "en" ? "No apps available yet." : 'Henüz gösterilecek program yok.');
   $('#note').textContent = view.note;
   $('#note').hidden = !view.note;
 };
@@ -141,10 +189,10 @@ let target = null;
 function confirmRemove(row) {
   target = { row, step: 1 };
   box.checked = false;
-  $('#ask-title').textContent = row.name + ' kaldırılsın mı?';
-  $('#ask-text').textContent = 'Program bilgisayardan silinir. İstediğiniz zaman yeniden indirebilirsiniz.';
+  $('#ask-title').textContent = row.name + (document.documentElement.lang === "en" ? " — uninstall this app?" : ' kaldırılsın mı?');
+  $('#ask-text').textContent = (document.documentElement.lang === "en" ? "This removes the app from your computer. You can download it again anytime." : 'Program bilgisayardan silinir. İstediğiniz zaman yeniden indirebilirsiniz.');
   $('#ask-records').hidden = !row.records;
-  dialog.querySelector('[value=yes]').textContent = 'Kaldır';
+  dialog.querySelector('[value=yes]').textContent = (document.documentElement.lang === "en" ? "Uninstall" : 'Kaldır');
   dialog.showModal();
 }
 
@@ -152,10 +200,10 @@ dialog.querySelector('[value=no]').onclick = () => dialog.close();
 dialog.querySelector('[value=yes]').onclick = () => {
   if (target.step === 1 && box.checked) {
     target.step = 2;
-    $('#ask-title').textContent = 'Kayıtlarınız da silinsin mi?';
-    $('#ask-text').textContent = 'Silinen kayıtlar geri getirilemez.';
+    $('#ask-title').textContent = (document.documentElement.lang === "en" ? "Delete your saved data too?" : 'Kayıtlarınız da silinsin mi?');
+    $('#ask-text').textContent = (document.documentElement.lang === "en" ? "Deleted data cannot be recovered." : 'Silinen kayıtlar geri getirilemez.');
     $('#ask-records').hidden = true;
-    dialog.querySelector('[value=yes]').textContent = 'Kayıtları da sil';
+    dialog.querySelector('[value=yes]').textContent = (document.documentElement.lang === "en" ? "Delete saved data too" : 'Kayıtları da sil');
     dialog.querySelector('[value=no]').focus();
     return;
   }
@@ -165,7 +213,7 @@ dialog.querySelector('[value=yes]').onclick = () => {
 
 document.addEventListener('contextmenu', e => e.preventDefault());
 const theme = $('#theme'), root = document.documentElement;
-const label = () => theme.textContent = root.dataset.theme === 'dark' ? 'Açık tema' : 'Koyu tema';
+const label = () => theme.textContent = root.dataset.theme === 'dark' ? (document.documentElement.lang === "en" ? "Light theme" : 'Açık tema') : (document.documentElement.lang === "en" ? "Dark theme" : 'Koyu tema');
 theme.onclick = () => {
   root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
   label();
@@ -174,5 +222,6 @@ theme.onclick = () => {
 label();
 send('ready');
 </script>
+
 </body>
 </html>
