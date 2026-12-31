@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: [projeler.json, scripts/katalog.py, .github/workflows/katalog.yml]
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:

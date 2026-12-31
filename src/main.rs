@@ -253,13 +253,20 @@ impl App {
     fn open(&self, repo: &str) -> Result<(), String> {
         let installed = self.store.installed(repo).ok_or("Program kurulu değil.")?;
         let dir = self.store.dir(repo);
-        let mut command = std::process::Command::new(dir.join(&installed.calistir));
-        command.current_dir(&dir);
         // kanca bir sunucu; ayarsız açılabildiği tek kip deneme kipi.
-        if repo == "kanca" {
-            command.arg("--dene");
-        }
-        command.spawn().map(|_| ()).map_err(|e| format!("Program açılamadı. ({e})"))
+        let args = if repo == "kanca" { "--dene" } else { "" };
+        // Çift tıklamayla aynı: konsol programı kendi penceresini ve çıktısını alır.
+        let code = unsafe {
+            windows_sys::Win32::UI::Shell::ShellExecuteW(
+                std::ptr::null_mut(),
+                wide("open").as_ptr(),
+                wide(&dir.join(&installed.calistir).to_string_lossy()).as_ptr(),
+                wide(args).as_ptr(),
+                wide(&dir.to_string_lossy()).as_ptr(),
+                windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
+            )
+        };
+        if code as usize > 32 { Ok(()) } else { Err("Program açılamadı. Kaldırıp yeniden indirin.".into()) }
     }
 
     fn remove(self: &Arc<Self>, repo: String, records: bool) {

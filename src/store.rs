@@ -60,7 +60,7 @@ impl Store {
         };
         entries.flatten().any(|e| {
             let path = e.path();
-            path.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && OpenOptions::new().append(true).open(&path).is_err()
+            path.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && OpenOptions::new().write(true).open(&path).is_err()
         })
     }
 
@@ -280,6 +280,23 @@ mod tests {
         make_zip(&archive, "alt/iyi.txt");
         unzip(&archive, &dir.join("out")).unwrap();
         assert!(dir.join("out/alt/iyi.txt").is_file());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn open_program_is_noticed() {
+        let dir = scratch("run");
+        let store = Store { root: dir.clone() };
+        fs::create_dir_all(store.dir("x")).unwrap();
+        let exe = store.dir("x").join("x.exe");
+        fs::copy(r"C:\Windows\System32\PING.EXE", &exe).unwrap();
+        assert!(!store.running("x"));
+        let mut child =
+            std::process::Command::new(&exe).args(["-n", "20", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        assert!(store.running("x"));
+        assert!(store.remove("x").is_err());
+        child.kill().unwrap();
+        child.wait().unwrap();
         let _ = fs::remove_dir_all(dir);
     }
 

@@ -26,7 +26,7 @@ Kanca bir sunucu olduğu için başlatıcıdan deneme kipinde (`kanca --dene`) a
 
 `projeler.json` dosyasına bir satır ekleyip gönderin. `katalog` iş akışı listeyi yayımlar, başlatıcıyı yeniden derlemek gerekmez. Sürümü olmayan proje listede görünmez.
 
-Projenin sürümünde `surum.json` yoksa indirilecek dosyanın adını `dosya` alanına yazın; özet GitHub'dan alınır. Liste her gece yenilenir.
+Projenin sürümünde `surum.json` yoksa indirilecek dosyanın adını `dosya` alanına yazın; özet GitHub'dan alınır. Liste saat başı yenilenir; elle de çalıştırılabilir (`gh workflow run katalog`).
 
 ## Derleme
 
