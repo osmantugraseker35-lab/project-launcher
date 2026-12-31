@@ -55,50 +55,30 @@ dialog .actions { justify-content:flex-end; margin-top:18px; }
 </dialog>
 <script>
 (() => {
-    const key = 'project-launcher:language';
-    const url = new URL(location.href);
-    const requested = url.searchParams.get('lang');
-    let saved;
-    try { saved = localStorage.getItem(key); } catch {}
-    const lang = (requested === 'en' || requested === 'tr' ? requested : saved) === 'tr' ? 'tr' : 'en';
-    document.documentElement.lang = lang;
-    const labels = {
-  "Atölye": "Project Launcher",
-  "Bu programda yaptığım kayıtları da sil": "Also delete my saved data for this app",
-  "Vazgeç": "Cancel",
-  "Kaldır": "Uninstall",
-  "Koyu tema": "Dark theme",
-  "Açık tema": "Light theme"
-};
-    if (lang === 'en') {
-      const translate = value => {
-        const text = value.trim();
-        return Object.hasOwn(labels, text) ? value.replace(text, () => labels[text]) : value;
-      };
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        const node = walker.currentNode;
-        if (!node.parentElement.closest('script,style,pre,code,textarea,[contenteditable]')) node.data = translate(node.data);
-      }
-      for (const attr of ['aria-label','title','placeholder','data-koyu','data-acik']) {
-        for (const el of document.querySelectorAll('[' + attr + ']')) el.setAttribute(attr, translate(el.getAttribute(attr)));
-      }
-    }
-    const theme = document.querySelector('#tema, button.tema, #theme');
-    if (!theme) return;
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = theme.classList.contains('plain') ? 'plain' : 'language-switch';
-    button.textContent = lang === 'en' ? 'Türkçe' : 'English';
-    button.lang = lang === 'en' ? 'tr' : 'en';
-    button.onclick = () => {
-      const next = button.lang;
-      try { localStorage.setItem(key, next); } catch {}
-      const current = new URL(location.href);
-      current.searchParams.set('lang', next);
-      location.assign(current.href);
+    button.className = 'plain';
+    const title = document.querySelector('h1');
+    const records = document.querySelector('#ask-records').lastChild;
+    const original = records.data;
+    const apply = () => {
+      const en = document.documentElement.lang === 'en';
+      title.textContent = en ? 'Project Launcher' : 'Atölye';
+      records.data = en ? ' Also delete my saved data for this app' : original;
+      document.querySelector('[value=no]').textContent = en ? 'Cancel' : 'Vazgeç';
+      button.lang = en ? 'tr' : 'en';
+      button.textContent = en ? 'Türkçe' : 'English';
     };
-    theme.before(button);
+    button.onclick = () => {
+      document.documentElement.lang = button.lang;
+      send('language', {value:button.lang});
+      apply();
+      label();
+      items.forEach(item => item.key = '');
+      send('ready');
+    };
+    apply();
+    document.querySelector('#theme').before(button);
   })();
 </script>
 <script>
@@ -126,7 +106,70 @@ function button(label, cls, row, action) {
   return b;
 }
 
+const translations = {
+  "hece": {
+    "name": "Turkish Lang",
+    "about": "Write and run code in Turkish."
+  },
+  "beraber": {
+    "name": "Collab Editor",
+    "about": "Edit documents together, even offline."
+  },
+  "sapma": {
+    "name": "API Diff",
+    "about": "Compare two JSON responses."
+  },
+  "kanca": {
+    "name": "Webhook Delivery",
+    "about": "Send and track webhooks."
+  },
+  "baski-kontrol": {
+    "name": "Print Check",
+    "about": "Inspect models before 3D printing."
+  },
+  "defter": {
+    "name": "Pure Python SQL",
+    "about": "Run SQL queries locally."
+  },
+  "cogunluk": {
+    "name": "Raft Playground",
+    "about": "Simulate a Raft cluster."
+  },
+  "arabul": {
+    "name": "Static Search",
+    "about": "Search files using Turkish word stems."
+  },
+  "kilit": {
+    "name": "PG Lock Check",
+    "about": "Inspect PostgreSQL migration locks."
+  },
+  "gerisar": {
+    "name": "Python Rewind",
+    "about": "Step backward through Python execution."
+  },
+  "cizelge": {
+    "name": "School Timetable",
+    "about": "Plan weekly school schedules."
+  },
+  "kordugum": {
+    "name": "Regex Doctor",
+    "about": "Find and fix slow regular expressions."
+  },
+  "kaynak": {
+    "name": "Structural Merge",
+    "about": "Resolve Git conflicts using code structure."
+  },
+  "suret": {
+    "name": "E-Invoice Checker",
+    "about": "Check e-invoices and export them to Excel."
+  },
+  "flowchartmaker": {
+    "name": "Flowchart Maker",
+    "about": "Draw and run flowcharts."
+  }
+};
 function fill(li, row) {
+  if (document.documentElement.lang === 'en' && Object.hasOwn(translations,row.id)) row = {...row,...translations[row.id]};
   const text = el('div', 'text');
   text.append(el('h2', '', row.name), el('p', '', row.about));
   const state = !row.installed ? (document.documentElement.lang === "en" ? "Not downloaded" : 'İndirilmedi') : row.next ? (document.documentElement.lang === "en" ? "Update available" : 'Yeni sürümü çıktı') : (document.documentElement.lang === "en" ? "Installed" : 'Bilgisayarınızda');

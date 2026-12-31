@@ -181,10 +181,10 @@ impl App {
             let Ok(exe) = std::env::current_exe() else {
                 return;
             };
-            update::cleanup(NAME, &exe);
+            update::cleanup("project-launcher", &exe);
             let mut fetch = |url: &str, sink: &mut dyn Write| net::get(url, sink);
             let current = env!("CARGO_PKG_VERSION");
-            let result = update::update(NAME, &exe, current, &mut fetch, &update::starts);
+            let result = update::update("project-launcher", &exe, current, &mut fetch, &update::starts);
             if let Ok(update::Outcome::Updated(version)) = result {
                 app.state.lock().unwrap().note = format!("Atölye güncellendi ({version}). Bir dahaki açışınızda yeni sürüm gelir.");
                 app.publish();
@@ -293,6 +293,11 @@ impl App {
         if cmd == "ready" {
             return self.start_check();
         }
+        if cmd == "language" {
+            let lang = if message["value"] == "tr" { "tr" } else { "en" };
+            let _ = fs::write(self.store.root.join("language"), lang);
+            return;
+        }
         if cmd == "theme" {
             let dark = message["value"] == "dark";
             let name = if dark { "dark" } else { "light" };
@@ -343,7 +348,7 @@ fn already_open() -> bool {
     let name = format!("osmantugraseker35-lab-acik-{NAME}");
     if store::mutex_exists(&name) {
         unsafe {
-            let window = FindWindowW(std::ptr::null(), wide("Atölye").as_ptr());
+            let window = FindWindowW(std::ptr::null(), wide("Project Launcher").as_ptr());
             if !window.is_null() {
                 ShowWindow(window, SW_RESTORE);
                 SetForegroundWindow(window);
@@ -375,7 +380,7 @@ fn main() {
             windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(
                 std::ptr::null_mut(),
                 wide(&text).as_ptr(),
-                wide("Atölye").as_ptr(),
+                wide("Project Launcher").as_ptr(),
                 0x10,
             );
         }
@@ -399,7 +404,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let event_loop = EventLoopBuilder::<String>::with_user_event().build();
     let window = WindowBuilder::new()
-        .with_title("Atölye")
+        .with_title("Project Launcher")
         .with_window_icon(Icon::from_resource(1, None).ok())
         .with_inner_size(LogicalSize::new(860.0, 720.0))
         .with_min_inner_size(LogicalSize::new(360.0, 420.0))
@@ -410,7 +415,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     window.set_theme(Some(if dark { Theme::Dark } else { Theme::Light }));
     // Tema sayfa yüklenmeden yazılır, açılışta renk değişmez.
     let (name, background) = if dark { ("dark", (23, 27, 25, 255)) } else { ("light", (251, 250, 246, 255)) };
-    let page = UI.replacen("<html lang=\"tr\">", &format!("<html lang=\"tr\" data-theme=\"{name}\">"), 1);
+    let lang = if fs::read_to_string(root.join("language")).as_deref().ok() == Some("tr") { "tr" } else { "en" };
+    let page = UI.replacen("<html lang=\"tr\">", &format!("<html lang=\"{lang}\" data-theme=\"{name}\">"), 1);
 
     let app = Arc::new(App { state: Mutex::default(), store: Store { root: root.clone() }, records, proxy: event_loop.create_proxy() });
     let mut context = WebContext::new(Some(root.join("webview")));

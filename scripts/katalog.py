@@ -16,11 +16,30 @@ def latest(repo):
 
 
 def release_info(repo, wanted):
+    aliases = {
+        "hece": "turkish-lang",
+        "beraber": "collab-editor",
+        "sapma": "api-diff",
+        "kanca": "webhook-delivery",
+        "baski-kontrol": "print-check",
+        "defter": "pure-python-sql",
+        "cogunluk": "raft-playground",
+        "arabul": "static-search",
+        "kilit": "pg-lock-check",
+        "gerisar": "python-rewind",
+        "cizelge": "school-timetable",
+        "kordugum": "regex-doctor",
+        "kaynak": "structural-merge",
+        "suret": "e-invoice-checker"
+    }
+    if repo in aliases:
+        repo = aliases[repo]
+        wanted = repo + ".exe"
     release = latest(repo)
     if not release:
         return None
     assets = {a["name"]: a for a in release["assets"]}
-    if "surum.json" in assets:
+    if not wanted and "surum.json" in assets:
         with urllib.request.urlopen(assets["surum.json"]["browser_download_url"]) as res:
             return json.load(res)
     asset = assets.get(wanted)
